@@ -300,7 +300,7 @@ python3 <doubak-data-specs>/bundle/v1/validate.py <归档目录>
 
 ### 账号资料与近期实测边界
 
-解析器 0.18.0 输出 canonical/1.4；0.16.0 新增的 `profile.ndjson` 保持兼容，仍支持旧 bundle。
+解析器 0.19.0 输出 canonical/1.4；0.16.0 新增的 `profile.ndjson` 保持兼容，仍支持旧 bundle。
 语义见[头像归档设计](https://github.com/Doubak/doubak-extension/blob/main/docs/designs/done/account-avatar-and-site-branding.md)；
 原始主页含图片 URL 不代表归档里有图片字节。
 
@@ -309,19 +309,19 @@ python3 <doubak-data-specs>/bundle/v1/validate.py <归档目录>
 离线链路核对。历史失败响应仍保留，重解析不改写它们的 verdict；这不是对所有公开页面类型的在线验收。
 CLI 输入应预先按 UID 分开，尚无统一 `--account` 选择器；不要用 `--ignore-warnings` 将多账号混成个人站点。
 
-### 广播回复首屏：仅保留原始证据
+### 广播回复首屏与长广播全文（0.19.0）
 
-`broadcast.comments_snapshot` 和 `broadcast.item` 当前不生成 Canonical 实体。
-解析器在 `stats.rawOnlyCaptures` 中报告 capture ID、intent、verdict 和范围
-（`first_page_only` / `detail_html_only`），不读取其正文，也不把第三方回复、作者、头像
-或楼中楼预览混入个人广播。失败响应同样保留其 verdict，不算成功首屏。
-HTML 详情仍可从原始 WARC 查看；本轮没有将详情版式直接套进列表抽取器。
-既有广播来自 `broadcast.timeline`，修订仍只有一条 `revisions` 轨道。
-因此生成站点、搜索及外部平台导出均不包含这些新增原始内容。
-
-此边界也适用于 personal topic 详情和 nested 回复首屏；接口路径含 `group/topic`
-不改变 `broadcast.item` / `broadcast.comments_snapshot` 的原始证据语义，
-不会额外生成小组主帖或个人回复实体。
+- `broadcast.comments_snapshot` 以及普通 status（`/people/<uid>/status/<sid>/`）的 `broadcast.item`
+  **不**生成或修改任何 Canonical 实体，始终记在 `stats.rawOnlyCaptures`
+  （`first_page_only` / `detail_html_only`），不读取其正文，也不把第三方回复、作者、头像或楼中楼预览混入个人广播。
+- 对于列表页出现结构性「（全文）」截断且指向个人动态 `/topic/<id>/` 的长广播：解析器在 0.19.0 起解码
+  `full_text_url` 实体，并在全集 `longform.ndjson` 构建完成后按时间重放经核验的 `broadcast.item`
+  （要求 `manifest.account.user_id` 与页面 `_COMMENTS_CONFIG.author.id` 一致、`target.id` 匹配，且该
+  `/topic/<id>/` 未归档为正式日记）。合入完整 `text`、`text_parts` 与去重并集 `images`，将
+  `text_truncated` 置为 `false` 并保留 `full_text_url` 作溯源；后续再遇列表页截断卡片时以
+  `omitted_fields` 继承全文与内嵌图，避免修订乒乓。
+- 未命中截断广播、未通过作者核验、或已归档为正式日记的 `broadcast.item` 均不改写广播记录，也不凭空创建孤儿广播，
+  同样保持在 `stats.rawOnlyCaptures` 中。接口路径含 `group/topic` 不会额外生成小组主帖或个人回复实体。
 
 ### 同系列作品与详情时序（0.18.0）
 
