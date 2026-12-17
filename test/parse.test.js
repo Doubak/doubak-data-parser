@@ -15,6 +15,7 @@ import {
 } from '../src/authority.js';
 import { fieldDigest, digestAll, sameRevision } from '../src/digest.js';
 import { extractMarks } from '../src/extract.js';
+import { extractSubjectDetail } from '../src/extract-subject.js';
 import { openAll } from '../src/bundle-source.js';
 import { parse } from '../src/parse.js';
 import { ARCHIVE_20260806 } from './real-archive.js';
@@ -231,6 +232,31 @@ describe('墓碑：作品被删，标记还在', () => {
   test('正常条目不会被判成墓碑', () => {
     const html = withImg('https://img1.doubanio.com/view/photo/s_ratio_poster/public/p1.jpg', '<em>肖申克的救赎</em>');
     assert.equal(extractMarks(html, 'movie').marks[0].upstreamDeleted, false);
+  });
+
+  test('2026-12 新版游戏墓碑（asset.doubanio.com 占位图 + 未知游戏）仍能识别', () => {
+    const html = `<div class="game-list game-interest-list"><ul><li>
+      <div class="game-poster"><img src="https://asset.doubanio.com/cuphead/ilmen-static/pics/subject/game_normal.png" alt="未知游戏"></div>
+      <div class="game-info"><div class="game-title">未知游戏</div>
+        <div class="rating-info"><span class="date">2025-07-19</span></div>
+        <div class="user-operation"><a class="js-remove-collect" data-url="/j/ilmen/thing/37364867/interest">删除</a></div>
+      </div></li></ul></div>`;
+    const [m] = extractMarks(html, 'game').marks;
+    assert.equal(m.subjectId, '37364867');
+    assert.equal(m.upstreamDeleted, true);
+  });
+
+  test('2026-12 新版游戏详情页抽不出 #info / 又名 / 系列，且不产生误报诊断', () => {
+    const html = `<html><body><div id="db-nav-game"><a href="https://www.douban.com/game/mine">我看</a></div>
+      <div class="game-honor"><a>最受期待游戏榜</a></div>
+      <div class="item-subject-info"><div class="pic"><img src="https://img9.doubanio.com/lpic/s35755996.jpg"></div>
+        <dl class="thing-attr"><dt>类型:</dt><dd>游戏</dd><dt>标签:</dt><dd>开放世界</dd></dl></div>
+      <div id="interest_sectl"></div><div id="comments"></div>
+      <div class="game-related-links"><a href="https://store.steampowered.com/">Steam</a></div></body></html>`;
+    assert.deepEqual(
+      extractSubjectDetail(html, 'https://www.douban.com/game/35810623/'),
+      { medium: 'game', id: '35810623', info: null, aliases: [], diagnostics: [] },
+    );
   });
 });
 
